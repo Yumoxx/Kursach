@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum SeriesStatus {
+  ongoing
+  ended
+  cancelled
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(user)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ratings Rating[]
+}
+
+model Director {
+  id        Int      @id @default(autoincrement())
+  name      String
+  country   String?
+  birthYear Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  films  Film[]
+  series Series[]
+
+  @@index([name])
+}
+
+model Genre {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  films  FilmGenre[]
+  series SeriesGenre[]
+}
+
+model Film {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  releaseYear Int
+  durationMin Int
+  posterUrl   String?
+  directorId  Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  director Director    @relation(fields: [directorId], references: [id], onDelete: Restrict)
+  genres   FilmGenre[]
+  ratings  Rating[]
+
+  @@unique([title, releaseYear])
+  @@index([directorId])
+  @@index([releaseYear])
+}
+
+model Series {
+  id            Int          @id @default(autoincrement())
+  title         String
+  description   String?
+  startYear     Int
+  endYear       Int?
+  seasonsCount  Int
+  episodesCount Int?
+  status        SeriesStatus @default(ongoing)
+  posterUrl     String?
+  directorId    Int
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  director Director      @relation(fields: [directorId], references: [id], onDelete: Restrict)
+  genres   SeriesGenre[]
+  ratings  Rating[]
+
+  @@unique([title, startYear])
+  @@index([directorId])
+  @@index([startYear])
+}
+
+model FilmGenre {
+  filmId  Int
+  genreId Int
+
+  film  Film  @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([filmId, genreId])
+  @@index([genreId])
+}
+
+model SeriesGenre {
+  seriesId Int
+  genreId  Int
+
+  series Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  genre  Genre  @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@id([seriesId, genreId])
+  @@index([genreId])
+}
+
+model Rating {
+  id        Int      @id @default(autoincrement())
+  score     Int
+  comment   String?
+  userId    Int
+  filmId    Int?
+  seriesId  Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  film   Film?   @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  series Series? @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, filmId])
+  @@unique([userId, seriesId])
+  @@index([filmId])
+  @@index([seriesId])
+}

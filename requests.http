@@ -1,0 +1,581 @@
+@baseUrl = http://localhost:3000/api
+
+# Credentials (from seed / .env)
+@adminEmail = admin@example.com
+@adminPassword = ChangeMe_Admin123
+@userEmail = user@example.com
+@userPassword = User12345!
+@user2Email = user2@example.com
+@user2Password = User12345!
+
+# Tokens (run Login helpers below first)
+@adminToken = {{loginAdmin.response.body.data.accessToken}}
+@userToken = {{loginUser.response.body.data.accessToken}}
+@user2Token = {{loginUser2.response.body.data.accessToken}}
+
+### Helper: Login as Admin (A)
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### Helper: Login as User2 (U2)
+# @name loginUser2
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{user2Email}}",
+  "password": "{{user2Password}}"
+}
+
+# ==============================================================================
+# 1. Служебное и общие ошибки (1–3)
+# ==============================================================================
+
+### [1] GET /api/health (200)
+GET {{baseUrl}}/health
+
+### [2] GET /api/nope (404 ROUTE_NOT_FOUND)
+GET {{baseUrl}}/nope
+
+### [3] POST /api/auth/login with invalid JSON (400 INVALID_JSON)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{bad
+
+# ==============================================================================
+# 2. Аутентификация (4–13)
+# ==============================================================================
+
+### [4] POST /api/auth/register valid body (201, role: user, no passwordHash)
+# @name registerValid
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "restclient_user@example.com",
+  "name": "REST Client User",
+  "password": "StrongPass123"
+}
+
+### [5] Repeat step 4 (409 CONFLICT)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "restclient_user@example.com",
+  "name": "REST Client User",
+  "password": "StrongPass123"
+}
+
+### [6] POST /api/auth/register with role=admin (201, role forced to user)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "restclient_fakeadmin@example.com",
+  "name": "Fake Admin",
+  "password": "StrongPass123",
+  "role": "admin"
+}
+
+### [7] POST /api/auth/register weak password (400 VALIDATION_ERROR)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "weak@example.com",
+  "name": "Weak",
+  "password": "123"
+}
+
+### [8] POST /api/auth/login valid credentials (U) (200, accessToken)
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "{{userPassword}}"
+}
+
+### [9] POST /api/auth/login wrong password (401 INVALID_CREDENTIALS)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "WrongPassword123"
+}
+
+### [10] POST /api/auth/login non-existent email (401 INVALID_CREDENTIALS, same message as 9)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nonexistent@example.com",
+  "password": "WrongPassword123"
+}
+
+### [11] GET /api/auth/me with U token (200)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}
+
+### [12] GET /api/auth/me without token (401 UNAUTHORIZED)
+GET {{baseUrl}}/auth/me
+
+### [13] GET /api/auth/me with tampered signature (401 INVALID_TOKEN)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}x
+
+# ==============================================================================
+# 3. Films: CRUD и связанные запросы (14–34)
+# ==============================================================================
+
+### [14] GET /api/films (200, data and meta)
+GET {{baseUrl}}/films
+
+### [15] GET /api/films?search=incep (200, Inception)
+GET {{baseUrl}}/films?search=incep
+
+### [16] GET /api/films?genreId=2&sortBy=releaseYear&order=asc (200)
+GET {{baseUrl}}/films?genreId=2&sortBy=releaseYear&order=asc
+
+### [17] GET /api/films?limit=500 (400 VALIDATION_ERROR)
+GET {{baseUrl}}/films?limit=500
+
+### [18] GET /api/films/1 (200, director, genres, ratingStats)
+GET {{baseUrl}}/films/1
+
+### [19] GET /api/films/999 (404 NOT_FOUND)
+GET {{baseUrl}}/films/999
+
+### [20] GET /api/films/abc (400 VALIDATION_ERROR)
+GET {{baseUrl}}/films/abc
+
+### [21] POST /api/films valid body as A (201)
+# @name createFilm
+POST {{baseUrl}}/films
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Oppenheimer",
+  "description": "The story of J. Robert Oppenheimer.",
+  "releaseYear": 2023,
+  "durationMin": 180,
+  "posterUrl": "https://example.com/oppenheimer.jpg",
+  "directorId": 1,
+  "genreIds": [1, 3]
+}
+
+### [22] Repeat step 21 (409 CONFLICT)
+POST {{baseUrl}}/films
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Oppenheimer",
+  "description": "The story of J. Robert Oppenheimer.",
+  "releaseYear": 2023,
+  "durationMin": 180,
+  "directorId": 1,
+  "genreIds": [1, 3]
+}
+
+### [23] POST /api/films without title as A (400, details has title)
+POST {{baseUrl}}/films
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "releaseYear": 2023,
+  "durationMin": 180,
+  "directorId": 1
+}
+
+### [24] POST /api/films with directorId: 9999 as A (400 INVALID_REFERENCE)
+POST {{baseUrl}}/films
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Ghost Film",
+  "releaseYear": 2023,
+  "durationMin": 120,
+  "directorId": 9999
+}
+
+### [25] POST /api/films valid body without token (401 UNAUTHORIZED)
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{
+  "title": "Unauthorized Film",
+  "releaseYear": 2023,
+  "durationMin": 120,
+  "directorId": 1
+}
+
+### [26] POST /api/films valid body as U (403 FORBIDDEN)
+POST {{baseUrl}}/films
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "Forbidden Film",
+  "releaseYear": 2023,
+  "durationMin": 120,
+  "directorId": 1
+}
+
+### [27] PATCH /api/films/:id durationMin as A (200)
+PATCH {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "durationMin": 181
+}
+
+### [28] PATCH /api/films/:id empty body as A (400 EMPTY_UPDATE)
+PATCH {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{}
+
+### [29] PATCH /api/films/:id replace genreIds as A (200)
+PATCH {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "genreIds": [1]
+}
+
+### [30] PATCH /api/films/999 as A (404 NOT_FOUND)
+PATCH {{baseUrl}}/films/999
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "durationMin": 100
+}
+
+### [31] GET /api/films/1/ratings (200, author has only id and name)
+GET {{baseUrl}}/films/1/ratings
+
+### [32] DELETE /api/films/:id as U (403 FORBIDDEN)
+DELETE {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+Authorization: Bearer {{userToken}}
+
+### [33] DELETE /api/films/:id as A (200)
+DELETE {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+### [34] GET /api/films/:id after delete (404 NOT_FOUND)
+GET {{baseUrl}}/films/{{createFilm.response.body.data.id}}
+
+# ==============================================================================
+# 4. Genres, Directors, Series (35–44)
+# ==============================================================================
+
+### [35] GET /api/genres (200)
+GET {{baseUrl}}/genres
+
+### [36] POST /api/genres Documentary as A (201)
+# @name createGenre
+POST {{baseUrl}}/genres
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Documentary",
+  "description": "Non-fiction films"
+}
+
+### [37] POST /api/genres Drama duplicate as A (409 CONFLICT)
+POST {{baseUrl}}/genres
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Drama"
+}
+
+### [38] POST /api/genres as U (403 FORBIDDEN)
+POST {{baseUrl}}/genres
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Biography"
+}
+
+### Cleanup [36] (optional): DELETE created genre
+DELETE {{baseUrl}}/genres/{{createGenre.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+### [39] GET /api/directors/1/films (200)
+GET {{baseUrl}}/directors/1/films
+
+### [40] DELETE /api/directors/1 in use as A (409 RESOURCE_IN_USE)
+DELETE {{baseUrl}}/directors/1
+Authorization: Bearer {{adminToken}}
+
+### [41a] POST /api/directors Test Director as A (201)
+# @name createDirector
+POST {{baseUrl}}/directors
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Test Director",
+  "country": "Canada",
+  "birthYear": 1975
+}
+
+### [41b] DELETE /api/directors/:id as A (200)
+DELETE {{baseUrl}}/directors/{{createDirector.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+### [42a] GET /api/series (200)
+GET {{baseUrl}}/series
+
+### [42b] GET /api/series/1 (200)
+GET {{baseUrl}}/series/1
+
+### [43] POST /api/series endYear < startYear as A (400 VALIDATION_ERROR)
+POST {{baseUrl}}/series
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "Bad Year Series",
+  "startYear": 2020,
+  "endYear": 2015,
+  "seasonsCount": 2,
+  "directorId": 5
+}
+
+### [44a] POST /api/series valid body as A (201)
+# @name createSeries
+POST {{baseUrl}}/series
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "The Wire",
+  "description": "Crime in Baltimore.",
+  "startYear": 2002,
+  "endYear": 2008,
+  "seasonsCount": 5,
+  "episodesCount": 60,
+  "status": "ended",
+  "directorId": 5,
+  "genreIds": [1, 3]
+}
+
+### [44b] DELETE /api/series/:id as A (200)
+DELETE {{baseUrl}}/series/{{createSeries.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# 5. Ratings и владение (45–57)
+# ==============================================================================
+
+### [45] POST /api/ratings filmId=6 as U (201, userId from token)
+# @name createRating
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 6,
+  "score": 8
+}
+
+### [46] POST /api/ratings filmId=2 with spoofed userId=999 as U (201, userId=2)
+# @name createRatingSpoof
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 2,
+  "score": 8,
+  "userId": 999
+}
+
+### [47] Repeat step 45 as U (409 CONFLICT)
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 6,
+  "score": 9
+}
+
+### [48] POST /api/ratings with both filmId and seriesId as U (400 VALIDATION_ERROR)
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 6,
+  "seriesId": 1,
+  "score": 8
+}
+
+### [49] POST /api/ratings score=11 as U (400 VALIDATION_ERROR)
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 1,
+  "score": 11
+}
+
+### [50] POST /api/ratings filmId=999 as U (404 NOT_FOUND)
+POST {{baseUrl}}/ratings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "filmId": 999,
+  "score": 5
+}
+
+### [51] POST /api/ratings without token (401 UNAUTHORIZED)
+POST {{baseUrl}}/ratings
+Content-Type: application/json
+
+{
+  "filmId": 6,
+  "score": 8
+}
+
+### [52] GET /api/ratings/my as U (200)
+GET {{baseUrl}}/ratings/my
+Authorization: Bearer {{userToken}}
+
+### [53] PATCH /api/ratings/:id as owner U (200)
+PATCH {{baseUrl}}/ratings/{{createRating.response.body.data.id}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "score": 7
+}
+
+### [54] PATCH /api/ratings/:id as U2 (403 FORBIDDEN)
+PATCH {{baseUrl}}/ratings/{{createRating.response.body.data.id}}
+Authorization: Bearer {{user2Token}}
+Content-Type: application/json
+
+{
+  "score": 3
+}
+
+### [55] DELETE /api/ratings/:id as U2 (403 FORBIDDEN)
+DELETE {{baseUrl}}/ratings/{{createRating.response.body.data.id}}
+Authorization: Bearer {{user2Token}}
+
+### [56] PATCH /api/ratings/:id as A on U's rating (403 FORBIDDEN)
+PATCH {{baseUrl}}/ratings/{{createRating.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "score": 4
+}
+
+### [57] DELETE /api/ratings/:id as A (moderation) (200)
+DELETE {{baseUrl}}/ratings/{{createRating.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+### Cleanup [46] (optional): DELETE spoofed-test rating
+DELETE {{baseUrl}}/ratings/{{createRatingSpoof.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+# ==============================================================================
+# 6. Users (админ) (58–66)
+# ==============================================================================
+
+### [58] GET /api/users without token (401 UNAUTHORIZED)
+GET {{baseUrl}}/users
+
+### [59] GET /api/users as U (403 FORBIDDEN)
+GET {{baseUrl}}/users
+Authorization: Bearer {{userToken}}
+
+### [60] GET /api/users as A (200, no passwordHash)
+GET {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
+
+### [61] PATCH /api/users/3/role to admin as A (200)
+PATCH {{baseUrl}}/users/3/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### Restore U2 role back to user (run after [61] or run npm run db:reset)
+PATCH {{baseUrl}}/users/3/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "user"
+}
+
+### [62] PATCH /api/users/1/role (self) as A (403 CANNOT_MODIFY_SELF)
+PATCH {{baseUrl}}/users/1/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "user"
+}
+
+### [63] DELETE /api/users/1 (self) as A (403 CANNOT_MODIFY_SELF)
+DELETE {{baseUrl}}/users/1
+Authorization: Bearer {{adminToken}}
+
+### [64] PATCH /api/users/3/role invalid role as A (400 VALIDATION_ERROR)
+PATCH {{baseUrl}}/users/3/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "superuser"
+}
+
+### Helper for [65]-[66]: Login as user from step [4] before deleting
+# @name loginDeletedTarget
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "restclient_user@example.com",
+  "password": "StrongPass123"
+}
+
+### [65] DELETE /api/users/:id (user from step 4) as A (200)
+DELETE {{baseUrl}}/users/{{registerValid.response.body.data.id}}
+Authorization: Bearer {{adminToken}}
+
+### [66] GET /api/auth/me with old live token of deleted user (401 UNAUTHORIZED)
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{loginDeletedTarget.response.body.data.accessToken}}

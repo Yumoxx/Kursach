@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CineVault — Каталог фильмов и сериалов</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <a href="#films" class="brand" data-nav="films">
+          <span class="brand-mark">CV</span>
+          <span class="brand-text">
+            <strong>CineVault</strong>
+            <small>Каталог фильмов и сериалов</small>
+          </span>
+        </a>
+
+        <nav class="nav-tabs" id="mainNav">
+          <button type="button" class="nav-btn active" data-tab="films">Фильмы</button>
+          <button type="button" class="nav-btn" data-tab="series">Сериалы</button>
+          <button type="button" class="nav-btn" data-tab="directors">Режиссёры</button>
+          <button type="button" class="nav-btn hidden" data-tab="my-ratings" id="navMyRatings">
+            Мои оценки
+          </button>
+          <button type="button" class="nav-btn hidden" data-tab="admin" id="navAdmin">
+            Админ-панель
+          </button>
+        </nav>
+
+        <div class="auth-bar" id="authBar"></div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Films / Series Catalog View -->
+      <section id="viewCatalog" class="view">
+        <div class="section-header">
+          <div>
+            <h1 id="catalogTitle">Каталог фильмов</h1>
+            <p class="subtitle" id="catalogSubtitle">
+              Поиск, фильтрация по жанрам, режиссёрам и годам, оценки сообщества
+            </p>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="btn btn-primary hidden" id="btnQuickAddMedia">
+              + Добавить
+            </button>
+          </div>
+        </div>
+
+        <form id="catalogFilters" class="filter-panel">
+          <div class="filter-grid">
+            <label class="field">
+              <span>Поиск по названию</span>
+              <input type="search" name="search" id="filterSearch" placeholder="Например: Inception..." />
+            </label>
+
+            <label class="field">
+              <span>Жанр</span>
+              <select name="genreId" id="filterGenre">
+                <option value="">Все жанры</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Режиссёр</span>
+              <select name="directorId" id="filterDirector">
+                <option value="">Все режиссёры</option>
+              </select>
+            </label>
+
+            <label class="field film-only-filter" id="filterYearFromWrap">
+              <span>Год от</span>
+              <input type="number" name="yearFrom" id="filterYearFrom" placeholder="1970" min="1888" max="2035" />
+            </label>
+
+            <label class="field film-only-filter" id="filterYearToWrap">
+              <span>Год до</span>
+              <input type="number" name="yearTo" id="filterYearTo" placeholder="2026" min="1888" max="2035" />
+            </label>
+
+            <label class="field series-only-filter hidden" id="filterStatusWrap">
+              <span>Статус</span>
+              <select name="status" id="filterStatus">
+                <option value="">Любой статус</option>
+                <option value="ongoing">Идёт</option>
+                <option value="ended">Завершён</option>
+                <option value="cancelled">Отменён</option>
+              </select>
+            </label>
+
+            <label class="field series-only-filter hidden" id="filterSeriesYearWrap">
+              <span>Шёл в году</span>
+              <input type="number" name="year" id="filterSeriesYear" placeholder="2010" min="1900" max="2035" />
+            </label>
+
+            <label class="field">
+              <span>Сортировка</span>
+              <select name="sortBy" id="filterSortBy">
+                <option value="createdAt">По дате добавления</option>
+                <option value="releaseYear">По году</option>
+                <option value="title">По названию</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Порядок</span>
+              <select name="order" id="filterOrder">
+                <option value="desc">По убыванию</option>
+                <option value="asc">По возрастанию</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="filter-footer">
+            <span class="meta-text" id="catalogMeta">Загрузка...</span>
+            <div class="filter-buttons">
+              <button type="button" class="btn btn-ghost" id="btnResetFilters">Сбросить</button>
+              <button type="submit" class="btn btn-secondary">Применить</button>
+            </div>
+          </div>
+        </form>
+
+        <div id="catalogGrid" class="media-grid"></div>
+        <div id="catalogPagination" class="pagination"></div>
+      </section>
+
+      <!-- Directors View -->
+      <section id="viewDirectors" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1>Режиссёры</h1>
+            <p class="subtitle">Нажмите на карточку режиссёра, чтобы посмотреть список его фильмов</p>
+          </div>
+        </div>
+
+        <form id="directorsFilterForm" class="filter-panel compact">
+          <div class="inline-search">
+            <input type="search" id="directorsSearch" placeholder="Поиск режиссёра по имени..." />
+            <button type="submit" class="btn btn-secondary">Найти</button>
+            <button type="button" class="btn btn-ghost" id="btnResetDirectors">Сбросить</button>
+          </div>
+        </form>
+
+        <div id="directorsGrid" class="directors-grid"></div>
+        <div id="directorsPagination" class="pagination"></div>
+      </section>
+
+      <!-- My Ratings View -->
+      <section id="viewMyRatings" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1>Мои оценки</h1>
+            <p class="subtitle">Ваши отзывы и оценки фильмам и сериалам</p>
+          </div>
+        </div>
+
+        <div id="myRatingsList" class="stack-list"></div>
+        <div id="myRatingsPagination" class="pagination"></div>
+      </section>
+
+      <!-- Admin Panel View -->
+      <section id="viewAdmin" class="view hidden">
+        <div class="section-header">
+          <div>
+            <h1>Панель администратора</h1>
+            <p class="subtitle">Управление фильмами, сериалами, жанрами, режиссёрами и пользователями</p>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="btn btn-primary" id="btnAdminCreate">+ Создать запись</button>
+          </div>
+        </div>
+
+        <div class="subtabs" id="adminSubtabs">
+          <button type="button" class="subtab active" data-admin-tab="films">Фильмы</button>
+          <button type="button" class="subtab" data-admin-tab="series">Сериалы</button>
+          <button type="button" class="subtab" data-admin-tab="genres">Жанры</button>
+          <button type="button" class="subtab" data-admin-tab="directors">Режиссёры</button>
+          <button type="button" class="subtab" data-admin-tab="users">Пользователи</button>
+        </div>
+
+        <div id="adminUsersFilters" class="filter-panel compact hidden">
+          <div class="inline-search">
+            <input type="search" id="adminUsersSearch" placeholder="Поиск по email или имени..." />
+            <select id="adminUsersRole">
+              <option value="">Все роли</option>
+              <option value="user">Пользователь (user)</option>
+              <option value="admin">Админ (admin)</option>
+            </select>
+            <button type="button" class="btn btn-secondary" id="btnAdminUsersFilter">Применить</button>
+          </div>
+        </div>
+
+        <div id="adminTableWrap" class="table-card"></div>
+        <div id="adminPagination" class="pagination"></div>
+      </section>
+    </main>
+
+    <!-- Auth Modal -->
+    <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2 id="authModalTitle">Вход в аккаунт</h2>
+          <button type="button" class="icon-close" data-close-modal="authModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="subtabs auth-mode-tabs">
+            <button type="button" class="subtab active" data-auth-mode="login">Вход</button>
+            <button type="button" class="subtab" data-auth-mode="register">Регистрация</button>
+          </div>
+
+          <form id="authForm" class="form-stack">
+            <label class="field hidden" id="authNameWrap">
+              <span>Имя</span>
+              <input type="text" id="authName" placeholder="Иван Петров" minlength="2" maxlength="50" />
+            </label>
+
+            <label class="field">
+              <span>Email</span>
+              <input type="email" id="authEmail" required placeholder="user@example.com" />
+            </label>
+
+            <label class="field">
+              <span>Пароль</span>
+              <input type="password" id="authPassword" required placeholder="Минимум 8 символов" minlength="1" />
+            </label>
+
+            <div class="form-error hidden" id="authFormError"></div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="authSubmitBtn">Войти</button>
+          </form>
+
+          <div class="demo-box" id="authDemoBox">
+            <small>Демо-пользователь: <code>user@example.com</code> / <code>User12345!</code></small>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnFillDemoUser">Подставить</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Media Detail & Ratings Modal -->
+    <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true">
+      <div class="modal modal-lg">
+        <div class="modal-header">
+          <h2 id="detailModalTitle">Детали</h2>
+          <button type="button" class="icon-close" data-close-modal="detailModal">&times;</button>
+        </div>
+        <div class="modal-body" id="detailModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Director Films Modal -->
+    <div class="modal-backdrop hidden" id="directorModal" role="dialog" aria-modal="true">
+      <div class="modal modal-md">
+        <div class="modal-header">
+          <h2 id="directorModalTitle">Режиссёр</h2>
+          <button type="button" class="icon-close" data-close-modal="directorModal">&times;</button>
+        </div>
+        <div class="modal-body" id="directorModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Admin Form Modal -->
+    <div class="modal-backdrop hidden" id="adminFormModal" role="dialog" aria-modal="true">
+      <div class="modal modal-md">
+        <div class="modal-header">
+          <h2 id="adminFormTitle">Редактирование</h2>
+          <button type="button" class="icon-close" data-close-modal="adminFormModal">&times;</button>
+        </div>
+        <div class="modal-body">
+          <form id="adminForm" class="form-stack"></form>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
